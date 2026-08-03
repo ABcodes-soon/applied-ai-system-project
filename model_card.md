@@ -12,12 +12,12 @@ short.
 
 | Field | Value |
 |-------|-------|
-| **Abhinav Vellalacheruvu** | PawPal Care Advisor |
+| **Name** | PawPal Care Advisor |
 | **Type** | Retrieval-Augmented Generation (RAG) + rule-based guardrails + reliability harness |
 | **Generation model** | `llama3.2` (3B), run locally via Ollama, zero-shot (not fine-tuned) |
 | **Embedding model** | `nomic-embed-text`, run locally via Ollama |
 | **Version** | 0.1.0 |
-| **Author** |NewCodingExperience |
+| **Author** | Abhinav Vellalacheruvu (NewCodingExperience) |
 | **Date** | 2026-08-02 |
 | **Developed with** | AI pair-programming (GitHub Copilot) |
 
@@ -90,7 +90,7 @@ short.
 - My initial guardrail patterns matched exact words (`vomit`, `collapse`) and
   silently missed word forms (`vomiting`, `collapsed`) — caught by the test suite
   and fixed with stem-prefix matching.
-- The first full-suite run had 4 failures; after the fixes, all 29 pass.
+- The first full-suite run had 4 failures; after the fixes, all 31 pass.
 
 **Known testing gap:** consistency is measured with token overlap, which is a
 proxy, not a semantic measure. Very open-ended questions can still produce varied
@@ -113,7 +113,9 @@ running the app.
 
 **One helpful AI suggestion:** The AI suggested grounding every answer in
 retrieved sources with citations and adding a retrieval-only fallback when the
-model is unreachable. This made the system honest and makes sure that whatever information it had it was from the source of the information and its validated.
+model is unreachable. This made the system honest — every answer came from a
+retrieved source, so the information was grounded and verifiable rather than
+invented.
 
 **One flawed AI suggestion:** Early on, the AI wrote guardrail patterns using
 exact word matches (`vomit`, `collapse`), which silently failed on word forms like
@@ -170,16 +172,17 @@ turn "the AI generated a plausible answer" into "the system demonstrably works."
 
 - **How well the safety guardrails held up:** every risky question I threw at the
   system (dose, seizure, poison, collapse) was refused — I expected at least one to
-  slip through, and none did. It explained points effectively.
+  slip through, and none did.
 
 - **The confidence score tracked "knowing" honestly:** the AI's lowest-confidence
   answers were exactly the ones where it said "I don't have that information."
   Seeing the model be *honest about uncertainty* rather than bluffing was the most
   reassuring result.
 - **My own bug surprised me:** the guardrail regex missed word forms ("vomiting",
-  "collapsed") even though the logic looked correct only the tests I checked validated it.
+  "collapsed") even though the logic looked correct — only the tests caught it.
 
   It reminded me that "it looks right" is not the same as "it is right."
+
 - **First-run latency:** the biggest practical surprise was how slow the first
   answer is (~80 s) while the local model loads; after that, answers are quick.
 
@@ -207,6 +210,7 @@ turn "the AI generated a plausible answer" into "the system demonstrably works."
 - **Agentic Workflow Enhancement (+2):** every answer records its reasoning chain
   (validate → classify → retrieve → generate); traces are saved to
   `ai_interactions.md` by `scripts/record_traces.py`.
+
 - **Fine-Tuning / Specialization (+2):** `scripts/compare_specialization.py`
   shows the specialized pet-care system prompt measurably changes output vs. a
   generic baseline. On the same question ("What foods are toxic to dogs?"):
@@ -215,19 +219,25 @@ turn "the AI generated a plausible answer" into "the system demonstrably works."
     ("contact a veterinarian or pet poison hotline immediately").
   - **Generic baseline** (plain "helpful assistant") — lists the foods but gives
     no citation and no safety warning.
+
   → The constrained tone/style measurably changes the output.
 
 ## 12. Future Improvements
 
 - **Bigger, richer knowledge base** — add more topics, vet-reviewed sources, and
   per-breed/region content to reduce bias and widen coverage.
+
 - **Semantic consistency** — replace token-overlap similarity with
   embedding-based similarity for a more accurate consistency score.
-- **Better guardrails** — use a small classifier or an LLM self-check instead of
+
+- **Better guardrails** — use a small classifier or a
+n LLM self-check instead of
   keyword rules so unusual phrasings are caught.
 - **Confidence calibration** — tune the confidence formula and surface thresholds
   in the UI so users know when an answer is provisional.
+
 - **Agentic planner** — let the assistant actively plan and verify care tasks
   (not just answer), tying the RAG knowledge into the scheduler.
-- **Deployment** — containerize the app (e.g., for Streamlit Community Cloud) so
+
+- **Deployment** — containerize the app for Streamlit Community Cloud. So
   it can run anywhere, not only locally.
