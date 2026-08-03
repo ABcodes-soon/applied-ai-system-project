@@ -209,4 +209,25 @@ turn "the AI generated a plausible answer" into "the system demonstrably works."
   `ai_interactions.md` by `scripts/record_traces.py`.
 - **Fine-Tuning / Specialization (+2):** `scripts/compare_specialization.py`
   shows the specialized pet-care system prompt measurably changes output vs. a
-  generic baseline (tone, citations, safety language).
+  generic baseline. On the same question ("What foods are toxic to dogs?"):
+  - **Specialized** (used by the app) — cites its source
+    `(source: toxic_foods.md)`, lists symptoms, and ends with a safety redirect
+    ("contact a veterinarian or pet poison hotline immediately").
+  - **Generic baseline** (plain "helpful assistant") — lists the foods but gives
+    no citation and no safety warning.
+  → The constrained tone/style measurably changes the output.
+
+## 12. Future Improvements
+
+- **Bigger, richer knowledge base** — add more topics, vet-reviewed sources, and
+  per-breed/region content to reduce bias and widen coverage.
+- **Semantic consistency** — replace token-overlap similarity with
+  embedding-based similarity for a more accurate consistency score.
+- **Better guardrails** — use a small classifier or an LLM self-check instead of
+  keyword rules so unusual phrasings are caught.
+- **Confidence calibration** — tune the confidence formula and surface thresholds
+  in the UI so users know when an answer is provisional.
+- **Agentic planner** — let the assistant actively plan and verify care tasks
+  (not just answer), tying the RAG knowledge into the scheduler.
+- **Deployment** — containerize the app (e.g., for Streamlit Community Cloud) so
+  it can run anywhere, not only locally.
