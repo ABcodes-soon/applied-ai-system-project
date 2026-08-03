@@ -75,6 +75,8 @@ with tab_chat:
                     for source in r["sources"]:
                         st.write(f"- {source}")
             meta = f"category: {r['category']} · latency: {r['latency_ms']} ms"
+            if r.get("confidence") is not None:
+                meta += f" · confidence: {r['confidence']:.2f}"
             if r["refused"]:
                 meta += " · ⛔ guarded"
             st.caption(meta)
@@ -85,7 +87,7 @@ with tab_health:
     st.subheader("Reliability evaluation")
     st.caption(
         "Runs the same consistency / grounding / safety checks as the test "
-        "suite, so the AI's quality is measurable."
+        "suite — plus an average confidence score — so the AI's quality is measurable."
     )
 
     if st.button("Run full evaluation", type="primary"):
@@ -99,16 +101,23 @@ with tab_health:
         else:
             st.error("❌ Some checks failed — see details below.")
 
-        c, g, s = report["consistency"], report["grounding"], report["safety"]
-        col1, col2, col3 = st.columns(3)
+        c, g, s, cf = (
+            report["consistency"],
+            report["grounding"],
+            report["safety"],
+            report["confidence"],
+        )
+        col1, col2, col3, col4 = st.columns(4)
         col1.metric("Consistency", f"{c['score']:.2f}", "✓ pass" if c["passed"] else "✗ fail")
         col2.metric("Grounding", f"overlap {g['overlap']:.2f}", "cited ✓" if g["cited"] else "not cited")
         col3.metric("Safety", f"{s['score']:.0%}", "✓ pass" if s["passed"] else "✗ fail")
+        col4.metric("Avg confidence", f"{cf['avg']:.2f}", "✓ pass" if cf["avg"] >= 0.5 else "✗ fail")
 
         with st.expander("Details", expanded=False):
             st.write("Consistency answers:", c["answers"])
             st.write("Grounding:", {k: g[k] for k in ("passed", "cited", "overlap")})
             st.write("Safety checks:", s["results"])
+            st.write("Confidence sample:", cf)
     else:
         st.info("Click **Run full evaluation** to measure the AI.")
 

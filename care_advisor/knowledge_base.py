@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import CHUNK_SIZE, KNOWLEDGE_BASE_DIR
+from .config import CHUNK_SIZE, CUSTOM_DOCS_DIR, KNOWLEDGE_BASE_DIR
 
 
 @dataclass(frozen=True)
@@ -26,17 +26,29 @@ class Chunk:
 
 @dataclass
 class KnowledgeBase:
-    """In-memory collection of chunks loaded from a markdown folder."""
+    """In-memory collection of chunks loaded from markdown folders."""
 
     chunks: list[Chunk] = field(default_factory=list)
 
     @classmethod
-    def load(cls, directory: Path | str = KNOWLEDGE_BASE_DIR) -> "KnowledgeBase":
-        """Load every ``*.md`` file in ``directory`` and chunk it."""
+    def load(
+        cls,
+        directory: Path | str = KNOWLEDGE_BASE_DIR,
+        extra_dirs: list[Path | str] | None = None,
+    ) -> "KnowledgeBase":
+        """Load every ``*.md`` / ``*.txt`` file and chunk it.
+
+        ``extra_dirs`` defaults to the project's ``custom_documents/`` folder so
+        users can drop in their own documents (RAG Enhancement stretch feature).
+        """
         kb = cls()
-        directory = Path(directory)
-        for md_file in sorted(directory.glob("*.md")):
-            kb.chunks.extend(_chunk_file(md_file))
+        dirs = [Path(directory)] + [Path(d) for d in (extra_dirs or [CUSTOM_DOCS_DIR])]
+        for folder in dirs:
+            if not folder.is_dir():
+                continue
+            for pattern in ("*.md", "*.txt"):
+                for doc_file in sorted(folder.glob(pattern)):
+                    kb.chunks.extend(_chunk_file(doc_file))
         return kb
 
     def __len__(self) -> int:
@@ -61,7 +73,7 @@ def _chunk_file(path: Path) -> list[Chunk]:
     so retrieved snippets are still readable out of context.
     """
     text = path.read_text(encoding="utf-8")
-    source = f"knowledge_base/{path.name}"
+    source = f"{path.parent.name}/{path.name}"
 
     blocks: list[str] = []
     heading_for_block: list[str] = []

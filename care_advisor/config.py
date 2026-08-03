@@ -13,6 +13,7 @@ from pathlib import Path
 # ── Paths ──────────────────────────────────────────────────────────────────
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 KNOWLEDGE_BASE_DIR = Path(os.getenv("PAWPAL_KB_DIR", str(PROJECT_ROOT / "knowledge_base")))
+CUSTOM_DOCS_DIR = Path(os.getenv("PAWPAL_CUSTOM_DIR", str(PROJECT_ROOT / "custom_documents")))
 LOGS_DIR = Path(os.getenv("PAWPAL_LOGS_DIR", str(PROJECT_ROOT / "logs")))
 
 # ── Ollama connection ──────────────────────────────────────────────────────

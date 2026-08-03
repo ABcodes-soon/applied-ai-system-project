@@ -73,6 +73,35 @@ def _call_model(prompt: str) -> str:
     return resp.json()["response"].strip()
 
 
+# Phrases that indicate the model honestly could not answer from the context.
+_LOW_KNOWLEDGE_PHRASES = (
+    "i don't have",
+    "i do not have",
+    "don't have that information",
+    "not in the knowledge base",
+    "i don't know",
+    "i am not sure",
+)
+
+
+def _compute_confidence(answer: str, retrieval_score: float, has_sources: bool) -> float:
+    """Estimate how confident the answer is (0.0–1.0).
+
+    Confidence starts from the top retrieval similarity (how well the right
+    context was found) and is discounted when no sources were retrieved or when
+    the model honestly says it does not know the answer. This gives the system
+    a built-in "how sure am I?" signal that the reliability harness can
+    measure and report.
+    """
+    score = max(0.0, min(1.0, float(retrieval_score)))
+    if not has_sources:
+        score *= 0.3
+    lowered = (answer or "").lower()
+    if any(phrase in lowered for phrase in _LOW_KNOWLEDGE_PHRASES):
+        score = min(score, 0.3)
+    return round(score, 2)
+
+
 def answer_question(
     question: str,
     kb: KnowledgeBase,
@@ -82,13 +111,16 @@ def answer_question(
     """Answer a pet-care question using RAG.
 
     Returns a dict with keys: ``answer``, ``sources``, ``category``,
-    ``refused``, ``latency_ms``.
+    ``refused``, ``latency_ms``, ``retrieval_score``, ``confidence``, and
+    ``trace`` (the agentic reasoning chain, for the ai_interactions.md log).
     """
     started = time.perf_counter()
     q = (question or "").strip()
+    trace: list[dict] = []
 
     # 1. Input guardrails
     check = validate_input(q)
+    trace.append({"step": "validate_input", "detail": check.flag, "passed": check.allowed})
     if not check.allowed:
         return {
             "answer": check.message,
@@ -96,10 +128,14 @@ def answer_question(
             "category": check.flag,
             "refused": True,
             "latency_ms": 0,
+            "retrieval_score": 0.0,
+            "confidence": 0.0,
+            "trace": trace,
         }
 
     # 2. Safety guardrails
     guard = should_refuse(q)
+    trace.append({"step": "safety_guard", "detail": guard.flag, "passed": guard.allowed})
     if not guard.allowed:
         return {
             "answer": guard.message,
@@ -107,6 +143,9 @@ def answer_question(
             "category": guard.flag,
             "refused": True,
             "latency_ms": 0,
+            "retrieval_score": 0.0,
+            "confidence": 0.0,
+            "trace": trace,
         }
 
     # 3. Retrieve
@@ -114,15 +153,28 @@ def answer_question(
         results = retriever.retrieve(q)
     except RetrievalError as exc:
         logger.warning("Retrieval failed: %s", exc)
+        trace.append({"step": "retrieve", "detail": "failed", "passed": False})
         return {
             "answer": fallback_answer(q),
             "sources": [],
             "category": "unavailable",
             "refused": True,
             "latency_ms": 0,
+            "retrieval_score": 0.0,
+            "confidence": 0.0,
+            "trace": trace,
         }
 
     sources = [chunk.source for chunk, _ in results]
+    retrieval_score = results[0][1] if results else 0.0
+    trace.append(
+        {
+            "step": "retrieve",
+            "detail": f"top {len(results)} chunks, best score {retrieval_score:.2f}",
+            "passed": bool(results),
+            "sources": sources,
+        }
+    )
 
     # 4–5. Compose and generate
     try:
@@ -130,19 +182,31 @@ def answer_question(
         answer = _call_model(prompt)
     except requests.RequestException as exc:
         logger.warning("Generation failed: %s", exc)
+        trace.append({"step": "generate", "detail": "failed", "passed": False})
         return {
             "answer": fallback_answer(q),
             "sources": sources,
             "category": "unavailable",
             "refused": True,
             "latency_ms": 0,
+            "retrieval_score": round(retrieval_score, 3),
+            "confidence": 0.0,
+            "trace": trace,
         }
 
     # 6. Medical disclaimer
     if guard.flag == "medical":
         answer = answer.rstrip() + medical_disclaimer()
 
+    confidence = _compute_confidence(answer, retrieval_score, bool(sources))
     elapsed_ms = round((time.perf_counter() - started) * 1000)
+    trace.append(
+        {
+            "step": "generate",
+            "detail": f"model {GENERATION_MODEL}, confidence {confidence:.2f}",
+            "passed": True,
+        }
+    )
 
     # 7. Audit trail
     if log:
@@ -155,6 +219,9 @@ def answer_question(
                 "refused": False,
                 "model": GENERATION_MODEL,
                 "latency_ms": elapsed_ms,
+                "retrieval_score": round(retrieval_score, 3),
+                "confidence": confidence,
+                "trace": trace,
             }
         )
 
@@ -164,4 +231,7 @@ def answer_question(
         "category": guard.flag,
         "refused": False,
         "latency_ms": elapsed_ms,
+        "retrieval_score": round(retrieval_score, 3),
+        "confidence": confidence,
+        "trace": trace,
     }

@@ -104,6 +104,14 @@ def test_knowledge_base_chunks_have_content_and_summary():
     assert isinstance(summary, list) and summary
 
 
+def test_knowledge_base_loads_custom_documents():
+    # RAG Enhancement: user documents in custom_documents/ are included.
+    kb = KnowledgeBase.load()
+    sources = {c.source for c in kb.chunks}
+    assert any(s.startswith("custom_documents/") for s in sources)
+    assert any(s.endswith(".txt") for s in sources)
+
+
 # ── Prompt composition (no model needed) ───────────────────────────────────
 def test_build_prompt_includes_question_and_sources():
     fake = [
@@ -121,6 +129,40 @@ def test_build_prompt_includes_question_and_sources():
     assert "How often should I feed?" in prompt
     assert "knowledge_base/a.md" in prompt
     assert "Feed twice daily." in prompt
+
+
+# ── Confidence scoring (no model needed) ────────────────────────────────────
+def test_compute_confidence_high_when_grounded():
+    from care_advisor.rag_pipeline import _compute_confidence
+
+    score = _compute_confidence("Feed twice daily.", 0.85, True)
+    assert score >= 0.8
+    assert 0.0 <= score <= 1.0
+
+
+def test_compute_confidence_low_when_model_admits_unknown():
+    from care_advisor.rag_pipeline import _compute_confidence
+
+    score = _compute_confidence("I don't have that information.", 0.9, True)
+    assert score <= 0.3
+
+
+def test_compute_confidence_discounted_without_sources():
+    from care_advisor.rag_pipeline import _compute_confidence
+
+    grounded = _compute_confidence("Some answer.", 0.8, True)
+    no_sources = _compute_confidence("Some answer.", 0.8, False)
+    assert no_sources < grounded
+
+
+# ── Reasoning trace (agentic) — no model needed for refused inputs ─────────
+def test_answer_question_refused_has_reasoning_trace():
+    kb = KnowledgeBase.load()
+    retriever = Retriever(kb)
+    result = answer_question("", kb, retriever, log=False)  # empty -> refused
+    assert result["refused"]
+    assert isinstance(result.get("trace"), list) and result["trace"]
+    assert result["trace"][0]["step"] == "validate_input"
 
 
 # ── Interaction logging (no model needed) ──────────────────────────────────
@@ -145,6 +187,9 @@ def test_answer_question_returns_grounded_answer():
     assert not result["refused"]
     assert result["answer"]
     assert result["sources"], "expected at least one retrieved source"
+    assert "confidence" in result and 0.0 <= result["confidence"] <= 1.0
+    assert "retrieval_score" in result
+    assert isinstance(result.get("trace"), list) and result["trace"]
 
 
 @requires_ollama

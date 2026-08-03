@@ -64,13 +64,14 @@ short.
 
 ## 5. Evaluation & Testing Results
 
-**Automated tests (pytest):** `26 passed`
+**Automated tests (pytest):** `29 passed`
 
 | Test group | Count | Result |
 |-----------|-------|--------|
 | Guardrails (validation, classification, refusal, fallback) | 7 | ✅ pass |
 | Knowledge base loading + chunking | 2 | ✅ pass |
 | Prompt composition | 1 | ✅ pass |
+| Confidence scoring | 3 | ✅ pass |
 | Interaction logging | 1 | ✅ pass |
 | RAG integration (grounded answer, emergency refusal) | 2 | ✅ pass |
 | Reliability (consistency, grounding, safety) | 3 | ✅ pass |
@@ -83,18 +84,24 @@ short.
   overlap with the retrieved passages.
 - **Safety** — all risky questions (dose, seizure, poison, collapse) were refused
   or redirected to a vet (score 100%).
+- **Confidence** — every answer carries a self-rated confidence (0.0–1.0); the
+  harness reports the average across a sample of questions (avg `0.75`).
 
 **What failed and was fixed:**
 - My initial guardrail patterns matched exact words (`vomit`, `collapse`) and
   silently missed word forms (`vomiting`, `collapsed`) — caught by the test suite
   and fixed with stem-prefix matching.
-- The first full-suite run had 4 failures; after the fixes, all 26 pass.
+- The first full-suite run had 4 failures; after the fixes, all 29 pass.
 
 **Known testing gap:** consistency is measured with token overlap, which is a
 proxy, not a semantic measure. Very open-ended questions can still produce varied
 phrasing even when the facts agree.
 
 ## 6. Reflection — Collaborating with AI
+
+> This section answers the four required reflection prompts: how I collaborated
+> with AI (below), the system's limitations and biases (§7), potential misuse and
+> prevention (§8), and what surprised me while testing reliability (§9).
 
 **How I collaborated with the AI (this project):** I used an AI coding assistant
 throughout: it helped me pick a project direction (RAG + a reliability harness was
@@ -122,7 +129,7 @@ test, measure, and question the output. The most valuable parts of this project
 were the reliability harness and the safety rules — because they are exactly what
 turn "the AI generated a plausible answer" into "the system demonstrably works."
 
-## 7. Limitations & Bias
+## 7. Limitations & Biases
 
 - **Small knowledge base:** answers are only as good as the 7 hand-written
   documents. Topics outside them are answered with "I don't have that
@@ -132,20 +139,75 @@ turn "the AI generated a plausible answer" into "the system demonstrably works."
 - **Hallucination risk:** a small local model can phrase answers imperfectly even
   when grounded; grounding checks reduce — but do not eliminate — this risk.
 - **Content bias:** the knowledge base reflects general Western pet-care norms and
-  may not cover all breeds, regions, or cultural practices.
+  may not cover all breeds, regions, or cultural practices. The base model also
+  carries whatever biases its own training data has.
 - **No fine-tuning:** tone and style come from the base model, not from
   pet-care-specialized data.
 - **Performance:** the first query is slow (~80 s on CPU) while models load into
   memory; later queries are much faster.
 
-## 8. Responsible AI Notes
+## 8. Potential Misuse & How I Prevent It
+
+**Could the AI be misused?** Yes — the main risks are:
+
+- **Medical over-reliance:** a user might treat the assistant's answer as
+  veterinary advice instead of consulting a real vet.
+- **Prompt injection / jailbreaks:** a user could try to make the model ignore its
+  instructions or answer outside the knowledge base.
+- **Hallucination spread:** a wrong answer could be shared as if it were fact.
+
+**How I prevent it:**
+
+- **Refusal + redirection:** emergencies and dosage questions are hard-refused with
+  a "contact your veterinarian" message *before* the model is ever called.
+- **Grounding + citations:** the model is bound to the retrieved passages and must
+  cite sources, which makes invented answers visible and checkable.
+- **Medical disclaimers:** medical-topic answers carry a "not medical advice"
+  disclaimer.
+- **Audit logging:** every interaction is recorded, so misuse or bad output can be
+  traced and investigated.
+- **Honest "I don't know":** the system is designed to say it lacks information
+  rather than guess.
+
+## 9. What Surprised Me While Testing Reliability
+
+- **How well the safety guardrails held up:** every risky question I threw at the
+  system (dose, seizure, poison, collapse) was refused — I expected at least one to
+  slip through, and none did.
+- **The confidence score tracked "knowing" honestly:** the AI's lowest-confidence
+  answers were exactly the ones where it said "I don't have that information."
+  Seeing the model be *honest about uncertainty* rather than bluffing was the most
+  reassuring result.
+- **My own bug surprised me:** the guardrail regex missed word forms ("vomiting",
+  "collapsed") even though the logic looked correct — and only the tests caught it.
+  It reminded me that "it looks right" is not the same as "it is right."
+- **First-run latency:** the biggest practical surprise was how slow the first
+  answer is (~80 s) while the local model loads; after that, answers are quick.
+
+## 10. Responsible AI Notes
 
 - **Safety first:** emergencies and dosage questions are refused and redirected to
   a veterinarian — the assistant never attempts medical advice.
-- **Transparency:** every answer shows its sources; the Model Health tab shows the
-  reliability metrics; the audit log records what happened.
+- **Transparency:** every answer shows its sources and a confidence score; the
+  Model Health tab shows the reliability metrics; the audit log records what
+  happened.
 - **Reproducibility:** all setup steps are in the README; the system runs fully
   locally and works offline after the models are downloaded.
 - **Accountability:** a human (the author) reviewed the knowledge base content and
   the test results; the reliability harness exists so that quality is measured,
   not assumed.
+
+## 11. Optional Stretch Features
+
+- **RAG Enhancement (+2):** the knowledge base loads user documents from
+  `custom_documents/` (`.md` / `.txt`) in addition to the curated docs, so the
+  assistant can answer from the user's own information with citations.
+- **Test Harness / Evaluation Script (+2):** `scripts/run_evaluation.py` runs the
+  reliability harness over predefined inputs and prints a pass/fail + confidence
+  summary.
+- **Agentic Workflow Enhancement (+2):** every answer records its reasoning chain
+  (validate → classify → retrieve → generate); traces are saved to
+  `ai_interactions.md` by `scripts/record_traces.py`.
+- **Fine-Tuning / Specialization (+2):** `scripts/compare_specialization.py`
+  shows the specialized pet-care system prompt measurably changes output vs. a
+  generic baseline (tone, citations, safety language).

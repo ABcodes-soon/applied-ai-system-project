@@ -1,0 +1,18 @@
+Sample custom care notes for my dog Biscuit.
+These notes are provided by the pet owner and are NOT part of the curated
+knowledge base - they demonstrate how the RAG system can use custom documents.
+
+Biscuit is a 4-year-old Golden Retriever, 32 kg.
+Daily routine:
+- Feeding: 2 cups of high-quality dry food, twice a day (8am and 6pm).
+- Exercise: one 30-minute walk in the morning and one 20-minute walk at night.
+- Medication: 10 mg of Apoquel once daily with food, prescribed by our vet.
+- Supplements: one fish oil capsule daily for coat health.
+
+House rules:
+- Biscuit is not allowed on the couch.
+- He must wait at the door before going outside.
+- His favorite chew toy is the blue rope.
+
+Allergies: Biscuit is allergic to chicken - avoid any treats or food with chicken.
+Emergency contact: our vet is Dr. Rivera at (555) 010-2030.
