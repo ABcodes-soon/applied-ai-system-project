@@ -1,7 +1,7 @@
 flowchart TB
     %% ══════════════════════════════════════════════════════════════════
-    %%  PawPal+ — System Architecture
-    %%  A pet-care planning assistant (Streamlit + Python)
+    %%  PawPal Care Advisor — System Architecture
+    %%  A RAG-powered pet-care assistant with a reliability harness
     %%  Source: diagrams/architecture.mmd  ·  Preview: Mermaid Live Editor
     %% ══════════════════════════════════════════════════════════════════
 
@@ -9,74 +9,72 @@ flowchart TB
     User(["🐾 Pet Owner"])
 
     %% ── Presentation Layer ────────────────────────────────────────────
-    subgraph PRES["🖥️ Presentation Layer"]
+    subgraph PRES["🖥️ Presentation Layer · app.py (Streamlit)"]
         direction TB
-        Streamlit["Streamlit App<br/><i>app.py</i>"]
-        UIForms["Owner & Pet forms<br/>Task entry (title · duration · priority · time)"]
-        UIViews["Task table · Pet filter<br/>Schedule view · Conflict warnings"]
-        CLI["CLI Demo<br/><i>main.py</i>"]
+        TabChat["💬 Care Advisor (chat)"]
+        TabHealth["📊 Model Health (evals)"]
+        TabPlanner["🗓️ PawPal+ Planner"]
+        TabKB["📚 Knowledge Base"]
     end
 
-    %% ── State Layer ───────────────────────────────────────────────────
-    subgraph STATE["🗃️ State Layer"]
+    %% ── AI Layer ──────────────────────────────────────────────────────
+    subgraph AI["🧠 AI Layer · care_advisor/"]
         direction TB
-        SS["st.session_state<br/>owner · pet objects<br/>(persist across reruns)"]
+        KB["knowledge_base/<br/>(7 markdown documents)"]
+        Retriever["Retriever<br/>nomic-embed-text · cosine similarity"]
+        RAG["RAG Pipeline<br/>retrieve → compose → generate"]
+        Guard["Guardrails<br/>validation · refusal · fallback"]
+        Log["Logging<br/>pawpal.log · interactions.jsonl"]
+        Reliab["Reliability Harness<br/>consistency · grounding · safety"]
     end
 
-    %% ── Domain Layer ──────────────────────────────────────────────────
-    subgraph DOMAIN["🧠 Domain Layer · <i>pawpal_system.py</i>"]
+    %% ── Local Models ──────────────────────────────────────────────────
+    subgraph LLM["🤖 Local Models · Ollama"]
         direction TB
-        Owner["Owner<br/>name · contact_info<br/>pets: List[Pet]<br/>+ add_pet() · get_all_tasks()"]
-        Pet["Pet<br/>name · species · care_needs<br/>tasks: List[Task]<br/>+ add_task() · get_task_summary()"]
-        Task["Task<br/>title · duration · priority<br/>time_of_day · recurring<br/>+ update_task() · mark_complete()"]
-        Scheduler["Scheduler<br/>available_time_minutes<br/>+ generate_daily_plan() · explain_plan()<br/>+ sort_by_time() · filter_tasks() · detect_conflicts()"]
+        Gen["llama3.2<br/>(generation)"]
+        Emb["nomic-embed-text<br/>(embeddings)"]
     end
 
-    %% ── Test Layer ────────────────────────────────────────────────────
-    subgraph TEST["🧪 Test Layer · pytest"]
+    %% ── Base Project ──────────────────────────────────────────────────
+    subgraph BASE["🗂️ Base Project · pawpal_system.py"]
         direction TB
-        T["tests/test_pawpal.py<br/>tests/test_pawpal_system.py"]
+        Domain["Owner · Pet · Task · Scheduler"]
+        Tests["tests/ · pytest"]
     end
 
-    %% ── Flow: user → presentation ─────────────────────────────────────
-    User -->|"enters owner, pets & tasks"| Streamlit
-    User -->|"reviews schedule & warnings"| Streamlit
-    User -->|"runs end-to-end demo"| CLI
+    %% ── User → UI ─────────────────────────────────────────────────────
+    User -->|"asks a question"| TabChat
+    User -->|"views metrics"| TabHealth
+    User -->|"plans care tasks"| TabPlanner
 
-    Streamlit --> UIForms
-    Streamlit --> UIViews
+    %% ── Chat flow through the AI layer ────────────────────────────────
+    TabChat -->|"question"| Guard
+    Guard -->|"allowed"| RAG
+    RAG -->|"query"| Retriever
+    Retriever -->|"top-k chunks"| KB
+    RAG -->|"grounded answer + citations"| TabChat
+    Guard -->|"refusal / fallback"| TabChat
 
-    %% ── Flow: presentation ↔ state ────────────────────────────────────
-    Streamlit <-->|"read / write"| SS
+    %% ── Model calls ───────────────────────────────────────────────────
+    Retriever -->|"embeddings"| Emb
+    RAG -->|"generation"| Gen
 
-    %% ── Flow: presentation → domain ───────────────────────────────────
-    Streamlit -->|"creates & updates"| Owner
-    Streamlit -->|"creates & updates"| Pet
-    Streamlit -->|"creates & updates"| Task
-    Streamlit -->|"generates daily plan"| Scheduler
+    %% ── Reliability / logging ─────────────────────────────────────────
+    TabHealth -->|"run eval"| Reliab
+    Reliab -->|"repeat questions"| RAG
+    Reliab -->|"metrics"| TabHealth
+    RAG -->|"audit trail"| Log
+    Log -->|"interaction history"| TabHealth
 
-    CLI -->|"builds demo owner"| Owner
-    CLI -->|"runs planning"| Scheduler
-
-    %% ── Domain relationships ──────────────────────────────────────────
-    Owner -->|"1..* owns"| Pet
-    Pet -->|"0..* contains"| Task
-    Scheduler -->|"sorts · filters · plans"| Task
-
-    %% ── Results back to the UI ────────────────────────────────────────
-    Scheduler -->|"plan + explanation"| UIViews
-    Scheduler -->|"conflict warnings"| UIViews
-
-    %% ── Tests validate the domain ─────────────────────────────────────
-    T -.->|"validates"| Owner
-    T -.->|"validates"| Pet
-    T -.->|"validates"| Task
-    T -.->|"validates"| Scheduler
+    %% ── Planner + knowledge base ──────────────────────────────────────
+    TabPlanner --> Domain
+    Domain --> Tests
+    TabKB --> KB
 
     %% ── Styling ───────────────────────────────────────────────────────
     classDef layer fill:#f6f8fa,stroke:#57606a,stroke-width:1px,color:#24292f;
-    classDef domain fill:#ddf4ff,stroke:#0969da,stroke-width:1px,color:#0969da;
+    classDef ai fill:#ddf4ff,stroke:#0969da,stroke-width:1px,color:#0969da;
     classDef actor fill:#fff8c5,stroke:#9a6700,stroke-width:1.5px,color:#4d3c00;
-    class PRES,STATE,TEST layer;
-    class DOMAIN domain;
+    class PRES,BASE layer;
+    class AI ai;
     class User actor;
