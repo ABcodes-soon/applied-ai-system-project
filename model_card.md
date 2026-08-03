@@ -5,9 +5,6 @@ the responsible-AI reflection prompts required for the course, and gives a futur
 reader (or employer) an honest view of how the system was built and where it falls
 short.
 
-> **Note for the author:** The reflection sections below are written from the
-> actual development process. Please review and adjust them so they reflect your
-> own experience in your own words before submitting.
 
 ---
 
@@ -15,12 +12,12 @@ short.
 
 | Field | Value |
 |-------|-------|
-| **Name** | PawPal Care Advisor |
+| **Abhinav Vellalacheruvu** | PawPal Care Advisor |
 | **Type** | Retrieval-Augmented Generation (RAG) + rule-based guardrails + reliability harness |
 | **Generation model** | `llama3.2` (3B), run locally via Ollama, zero-shot (not fine-tuned) |
 | **Embedding model** | `nomic-embed-text`, run locally via Ollama |
 | **Version** | 0.1.0 |
-| **Author** | _Your Name_ |
+| **Author** |NewCodingExperience |
 | **Date** | 2026-08-02 |
 | **Developed with** | AI pair-programming (GitHub Copilot) |
 
@@ -64,12 +61,14 @@ short.
 
 ## 5. Evaluation & Testing Results
 
-**Automated tests (pytest):** `29 passed`
+**Automated tests (pytest):** `31 passed`
 
 | Test group | Count | Result |
 |-----------|-------|--------|
 | Guardrails (validation, classification, refusal, fallback) | 7 | ✅ pass |
 | Knowledge base loading + chunking | 2 | ✅ pass |
+| Custom documents (RAG enhancement) | 1 | ✅ pass |
+| Reasoning trace (agentic) | 1 | ✅ pass |
 | Prompt composition | 1 | ✅ pass |
 | Confidence scoring | 3 | ✅ pass |
 | Interaction logging | 1 | ✅ pass |
@@ -114,9 +113,7 @@ running the app.
 
 **One helpful AI suggestion:** The AI suggested grounding every answer in
 retrieved sources with citations and adding a retrieval-only fallback when the
-model is unreachable. This made the system honest (it never "invents" beyond the
-knowledge base) and robust (it never crashes offline) — the single change that
-most improved both quality and reliability.
+model is unreachable. This made the system honest and makes sure that whatever information it had it was from the source of the information and its validated.
 
 **One flawed AI suggestion:** Early on, the AI wrote guardrail patterns using
 exact word matches (`vomit`, `collapse`), which silently failed on word forms like
@@ -173,13 +170,15 @@ turn "the AI generated a plausible answer" into "the system demonstrably works."
 
 - **How well the safety guardrails held up:** every risky question I threw at the
   system (dose, seizure, poison, collapse) was refused — I expected at least one to
-  slip through, and none did.
+  slip through, and none did. It explained points effectively.
+
 - **The confidence score tracked "knowing" honestly:** the AI's lowest-confidence
   answers were exactly the ones where it said "I don't have that information."
   Seeing the model be *honest about uncertainty* rather than bluffing was the most
   reassuring result.
 - **My own bug surprised me:** the guardrail regex missed word forms ("vomiting",
-  "collapsed") even though the logic looked correct — and only the tests caught it.
+  "collapsed") even though the logic looked correct only the tests I checked validated it.
+
   It reminded me that "it looks right" is not the same as "it is right."
 - **First-run latency:** the biggest practical surprise was how slow the first
   answer is (~80 s) while the local model loads; after that, answers are quick.

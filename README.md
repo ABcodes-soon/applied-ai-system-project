@@ -172,9 +172,10 @@ generated.
 
 ## ✅ Testing, Reliability & Human Evaluation
 
-**Automated tests — `29 passed` (pytest):** guardrails, knowledge-base loading,
-prompt building, logging, confidence scoring, plus live RAG integration and the
-reliability checks, on top of the original 10 PawPal+ scheduler tests.
+**Automated tests — `31 passed` (pytest):** guardrails, knowledge-base loading,
+prompt building, logging, confidence scoring, custom documents, reasoning traces,
+plus live RAG integration and the reliability checks, on top of the original 10
+PawPal+ scheduler tests.
 Integration tests auto-skip if Ollama is offline; unit tests always run.
 
 **Reliability harness (in-app + tests):**
@@ -188,7 +189,7 @@ Integration tests auto-skip if Ollama is offline; unit tests always run.
   whether the model honestly said it did not know. The harness reports the average
   confidence across a sample of questions.
 
-**Testing summary:** `29` tests passed. The AI struggled (low confidence) when the
+**Testing summary:** `31` tests passed. The AI struggled (low confidence) when the
 question was outside the knowledge base and honestly said "I don't have that
 information" — the confidence score reflects this. Average confidence across a sample
 of general questions was **`0.75`**; accuracy and grounding improved after adding
