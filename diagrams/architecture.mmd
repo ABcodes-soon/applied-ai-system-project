@@ -1,0 +1,82 @@
+flowchart TB
+    %% ══════════════════════════════════════════════════════════════════
+    %%  PawPal+ — System Architecture
+    %%  A pet-care planning assistant (Streamlit + Python)
+    %%  Source: diagrams/architecture.mmd  ·  Preview: Mermaid Live Editor
+    %% ══════════════════════════════════════════════════════════════════
+
+    %% ── Actor ─────────────────────────────────────────────────────────
+    User(["🐾 Pet Owner"])
+
+    %% ── Presentation Layer ────────────────────────────────────────────
+    subgraph PRES["🖥️ Presentation Layer"]
+        direction TB
+        Streamlit["Streamlit App<br/><i>app.py</i>"]
+        UIForms["Owner & Pet forms<br/>Task entry (title · duration · priority · time)"]
+        UIViews["Task table · Pet filter<br/>Schedule view · Conflict warnings"]
+        CLI["CLI Demo<br/><i>main.py</i>"]
+    end
+
+    %% ── State Layer ───────────────────────────────────────────────────
+    subgraph STATE["🗃️ State Layer"]
+        direction TB
+        SS["st.session_state<br/>owner · pet objects<br/>(persist across reruns)"]
+    end
+
+    %% ── Domain Layer ──────────────────────────────────────────────────
+    subgraph DOMAIN["🧠 Domain Layer · <i>pawpal_system.py</i>"]
+        direction TB
+        Owner["Owner<br/>name · contact_info<br/>pets: List[Pet]<br/>+ add_pet() · get_all_tasks()"]
+        Pet["Pet<br/>name · species · care_needs<br/>tasks: List[Task]<br/>+ add_task() · get_task_summary()"]
+        Task["Task<br/>title · duration · priority<br/>time_of_day · recurring<br/>+ update_task() · mark_complete()"]
+        Scheduler["Scheduler<br/>available_time_minutes<br/>+ generate_daily_plan() · explain_plan()<br/>+ sort_by_time() · filter_tasks() · detect_conflicts()"]
+    end
+
+    %% ── Test Layer ────────────────────────────────────────────────────
+    subgraph TEST["🧪 Test Layer · pytest"]
+        direction TB
+        T["tests/test_pawpal.py<br/>tests/test_pawpal_system.py"]
+    end
+
+    %% ── Flow: user → presentation ─────────────────────────────────────
+    User -->|"enters owner, pets & tasks"| Streamlit
+    User -->|"reviews schedule & warnings"| Streamlit
+    User -->|"runs end-to-end demo"| CLI
+
+    Streamlit --> UIForms
+    Streamlit --> UIViews
+
+    %% ── Flow: presentation ↔ state ────────────────────────────────────
+    Streamlit <-->|"read / write"| SS
+
+    %% ── Flow: presentation → domain ───────────────────────────────────
+    Streamlit -->|"creates & updates"| Owner
+    Streamlit -->|"creates & updates"| Pet
+    Streamlit -->|"creates & updates"| Task
+    Streamlit -->|"generates daily plan"| Scheduler
+
+    CLI -->|"builds demo owner"| Owner
+    CLI -->|"runs planning"| Scheduler
+
+    %% ── Domain relationships ──────────────────────────────────────────
+    Owner -->|"1..* owns"| Pet
+    Pet -->|"0..* contains"| Task
+    Scheduler -->|"sorts · filters · plans"| Task
+
+    %% ── Results back to the UI ────────────────────────────────────────
+    Scheduler -->|"plan + explanation"| UIViews
+    Scheduler -->|"conflict warnings"| UIViews
+
+    %% ── Tests validate the domain ─────────────────────────────────────
+    T -.->|"validates"| Owner
+    T -.->|"validates"| Pet
+    T -.->|"validates"| Task
+    T -.->|"validates"| Scheduler
+
+    %% ── Styling ───────────────────────────────────────────────────────
+    classDef layer fill:#f6f8fa,stroke:#57606a,stroke-width:1px,color:#24292f;
+    classDef domain fill:#ddf4ff,stroke:#0969da,stroke-width:1px,color:#0969da;
+    classDef actor fill:#fff8c5,stroke:#9a6700,stroke-width:1.5px,color:#4d3c00;
+    class PRES,STATE,TEST layer;
+    class DOMAIN domain;
+    class User actor;
